@@ -121,9 +121,12 @@ INSERT INTO productos (codigo, nombre, marca, modelo, id_categoria, id_proveedor
 ('ACC-001', 'Cable HDMI 2.0 de 2 metros',             'Genérico',  NULL,              5, 3,   19.90, 60, 15),
 ('ACC-002', 'Mochila para laptop 15.6"',              'Targus',    'Classic',         5, 2,   89.00, 10,  4);
 
--- El stock inicial queda como una entrada en el kardex, hecha por el admin
-INSERT INTO movimientos (tipo, id_producto, cantidad, stock_anterior, stock_nuevo, id_usuario, motivo, referencia)
-SELECT 'ENTRADA', p.id, p.stock, 0, p.stock, u.id, 'Stock inicial', 'INV-INICIAL'
+-- El stock inicial queda como una entrada en el kardex, hecha por el admin el dia anterior a las 9 am
+-- (asi queda antes de cualquier movimiento que se haga desde el sistema)
+INSERT INTO movimientos (tipo, id_producto, cantidad, stock_anterior, stock_nuevo, fecha, id_usuario, motivo, referencia)
+SELECT 'ENTRADA', p.id, p.stock, 0, p.stock,
+       DATEADD(HOUR, 9, CAST(CAST(DATEADD(DAY, -1, SYSDATETIME()) AS DATE) AS DATETIME2)),
+       u.id, 'Stock inicial', 'INV-INICIAL'
 FROM productos p CROSS JOIN usuarios u
 WHERE u.username = 'admin' AND p.stock > 0;
 GO
