@@ -1,57 +1,30 @@
 package pe.edu.cibertec.stockwebapi.controller;
 
-import lombok.Data;
-import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
-import org.springframework.security.crypto.password.PasswordEncoder;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.*;
-import pe.edu.cibertec.stockwebapi.model.Usuario;
-import pe.edu.cibertec.stockwebapi.repository.UsuarioRepository;
-
-import java.util.Map;
+import pe.edu.cibertec.stockwebapi.dto.LoginRequest;
+import pe.edu.cibertec.stockwebapi.dto.LoginResponse;
+import pe.edu.cibertec.stockwebapi.service.AuthService;
 
 @RestController
 @RequestMapping("/api/auth")
-@RequiredArgsConstructor
+@Tag(name = "Autenticación", description = "Inicio de sesión, devuelve el JWT")
 public class AuthController {
 
-    private final UsuarioRepository usuarioRepository;
-    private final PasswordEncoder passwordEncoder;
+    private final AuthService authService;
 
-    @PostMapping("/register")
-    public ResponseEntity<?> register(@RequestBody LoginRequest request) {
-        if (usuarioRepository.findByUsername(request.getUsername()).isPresent()) {
-            return ResponseEntity.status(HttpStatus.CONFLICT)
-                    .body(Map.of("message", "El usuario ya existe"));
-        }
-
-        Usuario nuevo = new Usuario();
-        nuevo.setUsername(request.getUsername());
-        nuevo.setPassword(passwordEncoder.encode(request.getPassword()));
-        nuevo.setRol("USER");
-        usuarioRepository.save(nuevo);
-
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(Map.of("message", "Usuario registrado correctamente"));
+    public AuthController(AuthService authService) {
+        this.authService = authService;
     }
 
+    @Operation(summary = "Iniciar sesión", description = "No necesita token. Cada intento queda en el registro de accesos")
+    @SecurityRequirements
     @PostMapping("/login")
-    public ResponseEntity<?> login(@RequestBody LoginRequest request) {
-        return usuarioRepository.findByUsername(request.getUsername())
-                .filter(u -> passwordEncoder.matches(request.getPassword(), u.getPassword()))
-                .map(u -> ResponseEntity.ok(Map.of(
-                        "message", "Login exitoso",
-                        "username", u.getUsername(),
-                        "rol", u.getRol()
-                )))
-                .orElseGet(() -> ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                        .body(Map.of("message", "Credenciales inválidas")));
-    }
-
-    @Data
-    public static class LoginRequest {
-        private String username;
-        private String password;
+    public LoginResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
+        return authService.login(request, http.getRemoteAddr());
     }
 }

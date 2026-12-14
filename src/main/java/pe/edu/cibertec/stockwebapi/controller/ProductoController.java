@@ -1,58 +1,64 @@
 package pe.edu.cibertec.stockwebapi.controller;
 
-import lombok.RequiredArgsConstructor;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import pe.edu.cibertec.stockwebapi.model.Producto;
-import pe.edu.cibertec.stockwebapi.repository.ProductoRepository;
+import pe.edu.cibertec.stockwebapi.dto.ProductoRequest;
+import pe.edu.cibertec.stockwebapi.dto.ProductoResponse;
+import pe.edu.cibertec.stockwebapi.service.ProductoService;
 
 import java.util.List;
 
 @RestController
 @RequestMapping("/api/productos")
-@RequiredArgsConstructor
+@Tag(name = "Productos", description = "Consulta cualquier usuario logueado, mantenimiento solo ADMIN")
 public class ProductoController {
 
-    private final ProductoRepository productoRepository;
+    private final ProductoService productoService;
 
+    public ProductoController(ProductoService productoService) {
+        this.productoService = productoService;
+    }
+
+    @Operation(summary = "Listar productos", description = "Filtros opcionales por categoría y texto (nombre, código o marca). Con todos=true incluye los dados de baja")
     @GetMapping
-    public List<Producto> listar() {
-        return productoRepository.findAll();
+    public List<ProductoResponse> listar(@RequestParam(defaultValue = "false") boolean todos,
+                                         @RequestParam(required = false) Long idCategoria,
+                                         @RequestParam(required = false) String buscar) {
+        return productoService.listar(todos, idCategoria, buscar);
     }
 
+    @Operation(summary = "Obtener producto por id")
     @GetMapping("/{id}")
-    public ResponseEntity<Producto> obtenerPorId(@PathVariable Long id) {
-        return productoRepository.findById(id)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
+    public ProductoResponse obtener(@PathVariable Long id) {
+        return productoService.obtener(id);
     }
 
+    @Operation(summary = "Registrar producto", description = "Nace con stock 0, el stock se carga con una entrada")
     @PostMapping
-    public ResponseEntity<Producto> crear(@RequestBody Producto producto) {
-        Producto guardado = productoRepository.save(producto);
-        return ResponseEntity.status(HttpStatus.CREATED).body(guardado);
+    public ResponseEntity<ProductoResponse> crear(@Valid @RequestBody ProductoRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(productoService.crear(request));
     }
 
+    @Operation(summary = "Actualizar producto", description = "No cambia el stock")
     @PutMapping("/{id}")
-    public ResponseEntity<Producto> actualizar(@PathVariable Long id, @RequestBody Producto datos) {
-        return productoRepository.findById(id)
-                .map(prod -> {
-                    prod.setNombre(datos.getNombre());
-                    prod.setCategoria(datos.getCategoria());
-                    prod.setPrecio(datos.getPrecio());
-                    prod.setStock(datos.getStock());
-                    return ResponseEntity.ok(productoRepository.save(prod));
-                })
-                .orElse(ResponseEntity.notFound().build());
+    public ProductoResponse actualizar(@PathVariable Long id, @Valid @RequestBody ProductoRequest request) {
+        return productoService.actualizar(id, request);
     }
 
+    @Operation(summary = "Dar de baja producto", description = "Borrado lógico, el kardex se conserva")
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> eliminar(@PathVariable Long id) {
-        if (!productoRepository.existsById(id)) {
-            return ResponseEntity.notFound().build();
-        }
-        productoRepository.deleteById(id);
+    public ResponseEntity<Void> desactivar(@PathVariable Long id) {
+        productoService.desactivar(id);
         return ResponseEntity.noContent().build();
+    }
+
+    @Operation(summary = "Reactivar producto")
+    @PutMapping("/{id}/reactivar")
+    public ProductoResponse reactivar(@PathVariable Long id) {
+        return productoService.reactivar(id);
     }
 }
